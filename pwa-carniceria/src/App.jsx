@@ -2,14 +2,14 @@ import { useState, useEffect, useRef } from 'react';
 import gsap from 'gsap'; 
 import Login from './Login'; 
 import Registro from './Registro'; 
+import OlvidePassword from './OlvidePassword';
+import ResetearPassword from './ResetearPassword';
 
 function App() {
   const [token, setToken] = useState(localStorage.getItem('jwtToken') || '');
   const [vistaAuth, setVistaAuth] = useState('login');
   const [carnes, setCarnes] = useState([]); 
   const [carrito, setCarrito] = useState([]); 
-  
-  
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [correo, setCorreo] = useState('');
   const [comprando, setComprando] = useState(false);
@@ -19,6 +19,13 @@ function App() {
   const tarjetasRef = useRef([]); 
 
   useEffect(() => {
+    const urlParams = new URLSearchParams(window.location.search);
+    if (urlParams.has('token') && window.location.pathname.includes('/resetear')) {
+      setVistaAuth('resetear');
+    }
+  }, []);
+
+ useEffect(() => {
     if (token) {
       fetch('http://localhost:8080/api/ventas/ver-disponibilidad', {
         headers: {
@@ -30,10 +37,25 @@ function App() {
                 handleLogout();
                 throw new Error("Token expirado o inválido");
             }
+          
+            if (!response.ok) {
+                throw new Error(`Error del servidor: ${response.status}`);
+            }
             return response.json();
         })
-        .then(data => setCarnes(data))
-        .catch(error => console.error("Error de red:", error));
+        .then(data => {
+            
+            if (Array.isArray(data)) {
+                setCarnes(data);
+            } else {
+                console.error("El servidor no devolvió una lista de carnes:", data);
+                setCarnes([]); 
+            }
+        })
+        .catch(error => {
+            console.error("Error de red:", error);
+            setCarnes([]); 
+        });
 
       gsap.fromTo(headerRef.current, 
         { opacity: 0, y: -20 }, 
@@ -45,7 +67,7 @@ function App() {
         { opacity: 1, x: 0, duration: 1, delay: 0.3, ease: "power2.out" }
       );
     }
-  }, [token]); 
+  }, [token]);
 
   useEffect(() => {
     if (carnes.length > 0) {
@@ -78,20 +100,22 @@ function App() {
     });
   };
 
-  
   const quitarDelCarrito = (id) => {
     setCarrito(carrito.filter(item => item.id !== id));
   };
 
- 
   const totalKilos = carrito.reduce((total, item) => total + item.cantidad, 0);
   const totalPrecio = carrito.reduce((total, item) => total + (item.cantidad * item.precioPorKilo), 0);
 
   if (!token) {
     if (vistaAuth === 'login') {
       return <Login setToken={setToken} setVista={setVistaAuth} />;
-    } else {
+    } else if (vistaAuth === 'registro') {
       return <Registro setVista={setVistaAuth} />;
+    } else if (vistaAuth === 'olvidePassword') {
+      return <OlvidePassword setVista={setVistaAuth} />;
+    } else if (vistaAuth === 'resetear') {
+      return <ResetearPassword setVista={setVistaAuth} />;
     }
   }
 
@@ -104,14 +128,12 @@ function App() {
     setComprando(true);
 
     try {
-     
       const response = await fetch('http://localhost:8080/api/ventas/simular-compra', {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${token}`,
           'Content-Type': 'application/json'
         },
-        
         body: JSON.stringify({
           email: correo,
           articulos: carrito,
@@ -120,7 +142,7 @@ function App() {
       });
 
       if (response.ok) {
-        alert(`¡Compra exitosa! El recibo se enviará a: ${correo}`);
+        alert(`se hizó la compra, El recibo se enviará a: ${correo}`);
         setCarrito([]);
         setIsCartOpen(false); 
         setCorreo(''); 
@@ -156,7 +178,6 @@ function App() {
               className="relative text-stone-400 hover:text-red-800 transition-colors"
             >
 
-              
               <svg className="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"></path>
               </svg>
@@ -260,13 +281,12 @@ function App() {
             <div className="text-center text-stone-500 mt-10">
               <span className="text-6xl block mb-4 opacity-50">🛒</span>
               <p>Tu canasta está vacía</p>
-              <p className="text-sm mt-2">¡Agrega algunos cortes para empezar!</p>
+              <p className="text-sm mt-2">Agrega algunos cortes para empezar</p>
             </div>
           ) : (
             <ul className="space-y-4">
               {carrito.map((item) => (
                 <li key={item.id} className="bg-white p-4 rounded-xl border border-stone-200 shadow-sm flex items-center gap-4">
-                  <div className="bg-stone-100 p-3 rounded-lg text-2xl">🥩</div>
                   <div className="flex-1">
                     <h4 className="font-bold text-stone-900">{item.nombreCorte}</h4>
                     <p className="text-sm text-stone-500">{item.cantidad} kg x ${item.precioPorKilo}</p>
@@ -286,14 +306,12 @@ function App() {
           )}
         </div>
 
-       
         <div className="p-6 bg-white border-t border-stone-100 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)]">
           <div className="flex justify-between items-center mb-4">
             <span className="text-stone-500 font-medium">Total a pagar</span>
             <span className="text-3xl font-black text-stone-900">${totalPrecio.toFixed(2)}</span>
           </div>
 
-         
           <div className="mb-6">
             <label className="block text-sm font-medium text-stone-700 mb-1.5">
               Enviar recibo a:

@@ -13,27 +13,21 @@ import org.springframework.security.web.SecurityFilterChain;
 @EnableWebSecurity
 public class SecurityConfig {
 
-   
     @Bean
     public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
     }
 
-    @Bean
+ @Bean
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
         http
             .csrf(csrf -> csrf.disable())
-            
-           
+            .cors(cors -> cors.disable()) 
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-            
             .authorizeHttpRequests(auth -> auth
-               
-                .requestMatchers("/api/auth/login", "/api/auth/registrar").permitAll()
-                
-                .anyRequest().authenticated()
+               .requestMatchers("/api/auth/**").permitAll() 
+               .anyRequest().authenticated()
             );
-            
         return http.build();
     }
 }

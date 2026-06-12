@@ -11,7 +11,6 @@ import java.util.Date;
 public class JwtUtil {
     
     
-
 private static final String SECRET = "***REMOVED***";
 private static final Key SECRET_KEY = Keys.hmacShaKeyFor(SECRET.getBytes());
     

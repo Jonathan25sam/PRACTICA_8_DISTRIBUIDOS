@@ -2,6 +2,7 @@ import { useState } from 'react';
 
 function Registro({ setVista }) {
   const [username, setUsername] = useState('');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [mensaje, setMensaje] = useState({ texto: '', tipo: '' });
@@ -11,7 +12,6 @@ function Registro({ setVista }) {
     e.preventDefault();
     setMensaje({ texto: '', tipo: '' });
 
-    
     if (password !== confirmPassword) {
       setMensaje({ texto: 'Las contraseñas no coinciden', tipo: 'error' });
       return;
@@ -25,20 +25,19 @@ function Registro({ setVista }) {
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ username, password }),
+        body: JSON.stringify({ username, email, password }),
       });
 
       if (!response.ok) {
         throw new Error('Hubo un problema al registrar el usuario');
       }
 
-      
       const dataText = await response.text(); 
       
       setMensaje({ texto: dataText, tipo: 'exito' });
       
-      // Limpiamos el formulario
       setUsername('');
+      setEmail('');
       setPassword('');
       setConfirmPassword('');
       
@@ -78,6 +77,16 @@ function Registro({ setVista }) {
               className="w-full px-4 py-3 rounded-xl border border-stone-200 focus:ring-2 focus:ring-red-800 focus:border-red-800 outline-none transition-all"
               value={username}
               onChange={(e) => setUsername(e.target.value)}
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-stone-700 mb-1">Correo Electrónico</label>
+            <input 
+              type="email" 
+              required
+              className="w-full px-4 py-3 rounded-xl border border-stone-200 focus:ring-2 focus:ring-red-800 focus:border-red-800 outline-none transition-all"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
             />
           </div>
           <div>
