@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { API_URL } from './config';
+import ReglasPassword from './ReglasPassword';
+import { evaluarPassword, generarPassword } from './password';
 
 function Registro({ setVista }) {
   const [username, setUsername] = useState('');
@@ -8,10 +10,19 @@ function Registro({ setVista }) {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [mensaje, setMensaje] = useState({ texto: '', tipo: '' });
   const [loading, setLoading] = useState(false);
+  const [errores, setErrores] = useState([]);
+  const [mostrar, setMostrar] = useState(false);
+  const passwordValida = evaluarPassword(password, username, email).valida;
 
   const handleRegistro = async (e) => {
     e.preventDefault();
     setMensaje({ texto: '', tipo: '' });
+    setErrores([]);
+
+    if (!passwordValida) {
+      setMensaje({ texto: 'La contraseña todavía no cumple todas las reglas.', tipo: 'error' });
+      return;
+    }
 
     if (password !== confirmPassword) {
       setMensaje({ texto: 'Las contraseñas no coinciden', tipo: 'error' });
@@ -30,7 +41,11 @@ function Registro({ setVista }) {
       });
 
       if (!response.ok) {
-        throw new Error('Hubo un problema al registrar el usuario');
+        const texto = await response.text();
+        let data;
+        try { data = JSON.parse(texto); } catch { data = { mensaje: texto }; }
+        setErrores(data.errores || []);
+        throw new Error(data.mensaje || 'Hubo un problema al registrar el usuario');
       }
 
       const dataText = await response.text(); 
@@ -41,6 +56,7 @@ function Registro({ setVista }) {
       setEmail('');
       setPassword('');
       setConfirmPassword('');
+      setMostrar(false);
       
     } catch (err) {
       setMensaje({ texto: err.message, tipo: 'error' });
@@ -69,6 +85,12 @@ function Registro({ setVista }) {
           </div>
         )}
 
+        {errores.length > 0 && (
+          <ul className="mb-4 -mt-2 p-3 rounded-lg bg-red-50 text-red-700 text-xs list-disc list-inside space-y-1">
+            {errores.map((e) => <li key={e}>{e}</li>)}
+          </ul>
+        )}
+
         <form onSubmit={handleRegistro} className="space-y-4">
           <div>
             <label className="block text-sm font-medium text-stone-700 mb-1">Usuario</label>
@@ -93,28 +115,42 @@ function Registro({ setVista }) {
           <div>
             <label className="block text-sm font-medium text-stone-700 mb-1">Contraseña</label>
             <input 
-              type="password" 
+              type={mostrar ? 'text' : 'password'} 
               required
+              autoComplete="new-password"
               className="w-full px-4 py-3 rounded-xl border border-stone-200 focus:ring-2 focus:ring-red-800 focus:border-red-800 outline-none transition-all"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
             />
+            <ReglasPassword password={password} username={username} email={email} />
+            <div className="flex justify-between mt-2">
+              <button type="button" onClick={() => { const p = generarPassword(username, email); setPassword(p); setConfirmPassword(p); setMostrar(true); }} className="text-xs font-bold text-red-800 hover:underline">
+                Generar contraseña segura
+              </button>
+              <button type="button" onClick={() => setMostrar(!mostrar)} className="text-xs font-medium text-stone-500 hover:text-stone-900">
+                {mostrar ? 'Ocultar' : 'Mostrar'}
+              </button>
+            </div>
           </div>
           <div>
             <label className="block text-sm font-medium text-stone-700 mb-1">Confirmar Contraseña</label>
             <input 
-              type="password" 
+              type={mostrar ? 'text' : 'password'} 
               required
+              autoComplete="new-password"
               className="w-full px-4 py-3 rounded-xl border border-stone-200 focus:ring-2 focus:ring-red-800 focus:border-red-800 outline-none transition-all"
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
             />
+            {confirmPassword && confirmPassword !== password && (
+              <p className="text-xs text-red-700 mt-1">Las contraseñas no coinciden</p>
+            )}
           </div>
           
           <button 
             type="submit" 
-            disabled={loading}
-            className="w-full bg-red-800 hover:bg-stone-900 text-white font-medium py-3 px-4 rounded-xl transition-colors duration-300 mt-2"
+            disabled={loading || !passwordValida || password !== confirmPassword}
+            className="w-full bg-red-800 hover:bg-stone-900 text-white font-medium py-3 px-4 rounded-xl transition-colors duration-300 mt-2 disabled:bg-stone-300 disabled:text-stone-500 disabled:cursor-not-allowed"
           >
             {loading ? 'Registrando...' : 'Crear Cuenta'}
           </button>

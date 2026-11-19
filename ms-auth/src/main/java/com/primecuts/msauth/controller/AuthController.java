@@ -2,6 +2,7 @@ package com.primecuts.msauth.controller;
 
 import com.primecuts.msauth.entity.Usuario;
 import com.primecuts.msauth.repository.UsuarioRepository;
+import com.primecuts.msauth.security.PoliticaPassword;
 import com.primecuts.msauth.util.JwtUtil;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -10,7 +11,9 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 
+import java.time.LocalDateTime;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -28,6 +31,11 @@ public class AuthController {
     @Autowired
     private JwtUtil jwtUtil;
 
+    @Autowired
+    private PoliticaPassword politicaPassword;
+
+    private static final int MINUTOS_VIGENCIA_ENLACE = 30;
+
     
     @Autowired
     private RabbitTemplate rabbitTemplate;
@@ -43,8 +51,23 @@ public class AuthController {
     public ResponseEntity<?> registrarUsuario(@RequestBody Usuario nuevoUsuario) {
         
        
+        if (nuevoUsuario.getUsername() == null || nuevoUsuario.getUsername().isBlank()
+                || nuevoUsuario.getEmail() == null || nuevoUsuario.getEmail().isBlank()) {
+            return error(400, "El usuario y el correo son obligatorios.", List.of());
+        }
+        nuevoUsuario.setUsername(nuevoUsuario.getUsername().trim());
+        nuevoUsuario.setEmail(nuevoUsuario.getEmail().trim().toLowerCase());
+
         if(usuarioRepository.findByUsername(nuevoUsuario.getUsername()).isPresent()) {
-             return ResponseEntity.badRequest().body("El nombre de usuario ya está en uso.");
+             return error(409, "El nombre de usuario ya está en uso.", List.of());
+        }
+        if(usuarioRepository.findByEmail(nuevoUsuario.getEmail()).isPresent()) {
+             return error(409, "Ya existe una cuenta con ese correo.", List.of());
+        }
+
+        List<String> errores = politicaPassword.validar(nuevoUsuario.getPassword(), nuevoUsuario.getUsername(), nuevoUsuario.getEmail());
+        if (!errores.isEmpty()) {
+            return error(400, "La contraseña no es segura.", errores);
         }
 
         String passwordEncriptada = passwordEncoder.encode(nuevoUsuario.getPassword());
@@ -110,9 +133,7 @@ public class AuthController {
     
    @GetMapping("/olvide-password")
     public ResponseEntity<?> olvidePassword(@RequestParam String email) {
-        Optional<Usuario> usuarioOpt = usuarioRepository.findAll().stream()
-                .filter(u -> u.getEmail().equals(email))
-                .findFirst();
+        Optional<Usuario> usuarioOpt = usuarioRepository.findByEmail(email.trim().toLowerCase());
 
         
         Map<String, String> respuesta = new HashMap<>();
@@ -122,6 +143,7 @@ public class AuthController {
             Usuario usuario = usuarioOpt.get();
             String tokenRecuperacion = UUID.randomUUID().toString();
             usuario.setTokenPassword(tokenRecuperacion);
+            usuario.setTokenPasswordExpira(LocalDateTime.now().plusMinutes(MINUTOS_VIGENCIA_ENLACE));
             usuarioRepository.save(usuario);
 
             String enlaceReact = frontendUrl + "/resetear?token=" + tokenRecuperacion;
@@ -141,8 +163,24 @@ public ResponseEntity<?> resetearPassword(@RequestParam String token, @RequestBo
 
     for (Usuario user : usuarioRepository.findAll()) {
         if(token.equals(user.getTokenPassword())) {
+            if (user.getTokenPasswordExpira() == null || LocalDateTime.now().isAfter(user.getTokenPasswordExpira())) {
+                user.setTokenPassword(null);
+                user.setTokenPasswordExpira(null);
+                usuarioRepository.save(user);
+                break;
+            }
+
+            List<String> errores = politicaPassword.validar(nuevaPassword, user.getUsername(), user.getEmail());
+            if (errores.isEmpty() && passwordEncoder.matches(nuevaPassword, user.getPassword())) {
+                errores = List.of("La nueva contraseña no puede ser igual a la anterior.");
+            }
+            if (!errores.isEmpty()) {
+                return error(400, "La contraseña no es segura.", errores);
+            }
+
             user.setPassword(passwordEncoder.encode(nuevaPassword)); 
             user.setTokenPassword(null); 
+            user.setTokenPasswordExpira(null);
             usuarioRepository.save(user);
             
             respuesta.put("mensaje", "Tu contraseña ha sido actualizada");
@@ -150,9 +188,16 @@ public ResponseEntity<?> resetearPassword(@RequestParam String token, @RequestBo
         }
     }
     
-    respuesta.put("mensaje", "El enlace es inválido o ya expiró.");
+    respuesta.put("mensaje", "El enlace es inválido o ya expiró. Solicita uno nuevo.");
     return ResponseEntity.status(400).body(respuesta);
 }
+
+    private ResponseEntity<Map<String, Object>> error(int status, String mensaje, List<String> errores) {
+        Map<String, Object> cuerpo = new HashMap<>();
+        cuerpo.put("mensaje", mensaje);
+        cuerpo.put("errores", errores);
+        return ResponseEntity.status(status).body(cuerpo);
+    }
     
     
 }

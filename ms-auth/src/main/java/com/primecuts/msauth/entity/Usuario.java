@@ -6,6 +6,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import jakarta.persistence.Column;
+import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "usuarios") 
@@ -28,12 +29,17 @@ public class Usuario {
     private String tokenVerificacion;
     
     private String tokenPassword;
+
+    private LocalDateTime tokenPasswordExpira;
     
     @Column(nullable = false)
     private boolean verificado = false; 
 
     public String getTokenPassword() { return tokenPassword; }
     public void setTokenPassword(String tokenPassword) { this.tokenPassword = tokenPassword; }
+
+    public LocalDateTime getTokenPasswordExpira() { return tokenPasswordExpira; }
+    public void setTokenPasswordExpira(LocalDateTime tokenPasswordExpira) { this.tokenPasswordExpira = tokenPasswordExpira; }
     
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }

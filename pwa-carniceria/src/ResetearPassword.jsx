@@ -1,5 +1,7 @@
 import { useState, useEffect } from 'react';
 import { API_URL } from './config';
+import ReglasPassword from './ReglasPassword';
+import { evaluarPassword, generarPassword } from './password';
 
 function ResetearPassword({ setVista }) {
   const [nuevaPassword, setNuevaPassword] = useState('');
@@ -7,6 +9,9 @@ function ResetearPassword({ setVista }) {
   const [mensaje, setMensaje] = useState({ texto: '', tipo: '' });
   const [loading, setLoading] = useState(false);
   const [token, setToken] = useState('');
+  const [errores, setErrores] = useState([]);
+  const [mostrar, setMostrar] = useState(false);
+  const passwordValida = evaluarPassword(nuevaPassword).valida;
 
  
   useEffect(() => {
@@ -26,6 +31,13 @@ function ResetearPassword({ setVista }) {
     if (!token) {
         setMensaje({ texto: 'No se detectó un token válido.', tipo: 'error' });
         return;
+    }
+
+    setErrores([]);
+
+    if (!passwordValida) {
+      setMensaje({ texto: 'La contraseña todavía no cumple todas las reglas.', tipo: 'error' });
+      return;
     }
 
     if (nuevaPassword !== confirmarPassword) {
@@ -52,8 +64,10 @@ function ResetearPassword({ setVista }) {
         setMensaje({ texto: data.mensaje, tipo: 'exito' }); 
         setNuevaPassword('');
         setConfirmarPassword('');
+        setMostrar(false);
       } else {
         // 3. También lo ajustamos para los errores
+        setErrores(data.errores || []);
         throw new Error(data.mensaje || 'Hubo un problema al restablecer la contraseña.');
       }
     } catch (err) {
@@ -78,32 +92,52 @@ function ResetearPassword({ setVista }) {
           </div>
         )}
 
+        {errores.length > 0 && (
+          <ul className="mb-4 -mt-2 p-3 rounded-lg bg-red-50 text-red-700 text-xs list-disc list-inside space-y-1">
+            {errores.map((e) => <li key={e}>{e}</li>)}
+          </ul>
+        )}
+
         <form onSubmit={handleReset} className="space-y-4">
           <div>
             <label className="block text-sm font-medium text-stone-700 mb-1">Nueva Contraseña</label>
             <input 
-              type="password" 
+              type={mostrar ? 'text' : 'password'} 
               required
+              autoComplete="new-password"
               className="w-full px-4 py-3 rounded-xl border border-stone-200 focus:ring-2 focus:ring-red-800 focus:border-red-800 outline-none transition-all"
               value={nuevaPassword}
               onChange={(e) => setNuevaPassword(e.target.value)}
             />
+            <ReglasPassword password={nuevaPassword} />
+            <div className="flex justify-between mt-2">
+              <button type="button" onClick={() => { const p = generarPassword(); setNuevaPassword(p); setConfirmarPassword(p); setMostrar(true); }} className="text-xs font-bold text-red-800 hover:underline">
+                Generar contraseña segura
+              </button>
+              <button type="button" onClick={() => setMostrar(!mostrar)} className="text-xs font-medium text-stone-500 hover:text-stone-900">
+                {mostrar ? 'Ocultar' : 'Mostrar'}
+              </button>
+            </div>
           </div>
           <div>
             <label className="block text-sm font-medium text-stone-700 mb-1">Confirmar Contraseña</label>
             <input 
-              type="password" 
+              type={mostrar ? 'text' : 'password'} 
               required
+              autoComplete="new-password"
               className="w-full px-4 py-3 rounded-xl border border-stone-200 focus:ring-2 focus:ring-red-800 focus:border-red-800 outline-none transition-all"
               value={confirmarPassword}
               onChange={(e) => setConfirmarPassword(e.target.value)}
             />
+            {confirmarPassword && confirmarPassword !== nuevaPassword && (
+              <p className="text-xs text-red-700 mt-1">Las contraseñas no coinciden</p>
+            )}
           </div>
           
           <button 
             type="submit" 
-            disabled={loading || !token}
-            className={`w-full font-medium py-3 px-4 rounded-xl transition-colors duration-300 mt-4 ${(!token || loading) ? 'bg-stone-300 text-stone-500 cursor-not-allowed' : 'bg-red-800 hover:bg-stone-900 text-white'}`}
+            disabled={loading || !token || !passwordValida || nuevaPassword !== confirmarPassword}
+            className={`w-full font-medium py-3 px-4 rounded-xl transition-colors duration-300 mt-4 ${(!token || loading || !passwordValida || nuevaPassword !== confirmarPassword) ? 'bg-stone-300 text-stone-500 cursor-not-allowed' : 'bg-red-800 hover:bg-stone-900 text-white'}`}
           >
             {loading ? 'Guardando...' : 'Restablecer Contraseña'}
           </button>
