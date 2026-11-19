@@ -47,6 +47,20 @@ Sistema de venta e inventario para una carnicería construido con **Spring Boot 
 | POST | `/api/ventas/simular-compra` | Bearer JWT |
 | GET / POST | `/api/inventario` | Bearer JWT |
 
+## Seguridad de contraseñas
+
+La política se valida en el **backend** (`ms-auth`, clase `PoliticaPassword`) y el frontend la refleja en tiempo real:
+
+- Entre 10 y 72 caracteres (72 bytes es el límite real de BCrypt), con mayúscula, minúscula, número y símbolo.
+- No puede contener el usuario ni el correo, secuencias (`1234`, `abcd`, `qwer`) ni un carácter repetido 3 veces.
+- Rechaza contraseñas comunes aunque estén disfrazadas con *leetspeak* (`P@ssw0rd`, `C4rn1cer1a`).
+- **Detección de contraseñas filtradas** con la API de *Have I Been Pwned* usando **k-anonimato**: solo se envían los primeros 5 caracteres del hash SHA-1, nunca la contraseña. Si el servicio no responde, el registro no se bloquea.
+- El enlace de recuperación **caduca a los 30 minutos**, es de un solo uso y no permite reutilizar la contraseña actual.
+- "Olvidé mi contraseña" responde igual exista o no el correo, para no revelar qué cuentas están registradas.
+- Contraseñas guardadas con **BCrypt**; el frontend incluye un generador con `crypto.getRandomValues`.
+
+Pruebas unitarias: `cd ms-auth && ./mvnw test -Dmaven.test.skip=false -Dtest=PoliticaPasswordTest`
+
 ## Tecnologías
 
 Java 17 · Spring Boot · Spring Cloud (Eureka, Gateway, OpenFeign) · Spring Security · JJWT · Spring Data JPA · MySQL · H2 · RabbitMQ · Spring Mail · React · Vite · Tailwind CSS · vite-plugin-pwa
