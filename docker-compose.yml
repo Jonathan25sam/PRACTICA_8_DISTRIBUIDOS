@@ -1,0 +1,124 @@
+x-java: &java
+  restart: unless-stopped
+  env_file: .env
+  networks: [carniceria-net]
+
+x-java-env: &java-env
+  EUREKA_URL: http://eureka-server:8761/eureka/
+  RABBITMQ_HOST: rabbitmq
+  JAVA_TOOL_OPTIONS: -Xms64m -Xmx256m -XX:+UseSerialGC
+
+services:
+  mysql-primecut:
+    image: mysql:8.4
+    container_name: mysql-primecut
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD}
+      MYSQL_DATABASE: primecuts_auth
+    volumes:
+      - ./database/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 10s
+      retries: 10
+    networks: [carniceria-net]
+
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: rabbitmq
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      retries: 10
+    networks: [carniceria-net]
+
+  eureka-server:
+    <<: *java
+    build: ./eureka-server
+    container_name: eureka-server
+    environment:
+      <<: *java-env
+
+  ms-auth:
+    <<: *java
+    build: ./ms-auth
+    container_name: ms-auth
+    environment:
+      <<: *java-env
+      DB_HOST: mysql-primecut
+      DB_PORT: 3306
+      API_URL: ${PUBLIC_URL:-http://localhost}
+      FRONTEND_URL: ${PUBLIC_URL:-http://localhost}
+    depends_on:
+      eureka-server: { condition: service_started }
+      mysql-primecut: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+
+  ms-inventario:
+    <<: *java
+    build: ./ms-inventario
+    container_name: ms-inventario
+    environment:
+      <<: *java-env
+    depends_on: [eureka-server]
+
+  ms-ventas:
+    <<: *java
+    build: ./ms-ventas
+    container_name: ms-ventas
+    environment:
+      <<: *java-env
+    depends_on:
+      eureka-server: { condition: service_started }
+      rabbitmq: { condition: service_healthy }
+
+  ms-alertas:
+    <<: *java
+    build: ./ms-alertas
+    container_name: ms-alertas
+    environment:
+      <<: *java-env
+    depends_on:
+      eureka-server: { condition: service_started }
+      rabbitmq: { condition: service_healthy }
+
+  api-gateway:
+    <<: *java
+    build: ./api-gateway
+    container_name: api-gateway
+    environment:
+      <<: *java-env
+      FRONTEND_URL: ${PUBLIC_URL:-http://localhost}
+    depends_on: [eureka-server]
+
+  pwa-carniceria:
+    build: ./pwa-carniceria
+    container_name: pwa-carniceria
+    restart: unless-stopped
+    depends_on: [api-gateway]
+    networks: [carniceria-net]
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    depends_on: [pwa-carniceria]
+    networks: [carniceria-net]
+
+volumes:
+  mysql_data:
+  caddy_data:
+
+networks:
+  carniceria-net:

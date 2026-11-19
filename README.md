@@ -89,5 +89,25 @@ npm install
 npm run dev
 ```
 
+## Despliegue con Docker Compose
+
+Todo el sistema (MySQL, RabbitMQ, Eureka, los 5 servicios, el frontend y Caddy) se levanta con un solo comando:
+
+```bash
+cp .env.example .env      # llenar JWT_SECRET, DB_PASSWORD, MAIL_*, PUBLIC_URL y SITE_ADDRESS
+docker compose up -d --build
+```
+
+```
+Internet ──► Caddy :80/:443 (HTTPS automático) ──► Nginx (PWA) ──/api──► API Gateway ──► microservicios
+```
+
+- Solo Caddy publica puertos (80 y 443). MySQL, RabbitMQ, Eureka y los microservicios quedan en la red interna de Docker.
+- Nginx sirve la PWA y reenvía `/api/**` al Gateway, así el frontend y el API comparten dominio (sin CORS).
+- Con `SITE_ADDRESS=tu-dominio.com` Caddy obtiene el certificado de Let's Encrypt automáticamente; con `:80` sirve solo HTTP.
+- Cada JVM está limitada a 256 MB de heap para que todo el sistema funcione en una VM pequeña.
+
+Desplegado en una máquina virtual Linux de **Microsoft Azure**.
+
 ## Autor
 Diaz Torres Jonathan Samuel – Sistemas Distribuidos, ESCOM-IPN
