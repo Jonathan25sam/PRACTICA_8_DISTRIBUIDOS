@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { API_URL } from './config';
 
 function ResetearPassword({ setVista }) {
   const [nuevaPassword, setNuevaPassword] = useState('');
@@ -35,7 +36,7 @@ function ResetearPassword({ setVista }) {
     setLoading(true);
 
    try {
-      const response = await fetch(`http://localhost:8080/api/auth/resetear-password?token=${token}`, {
+      const response = await fetch(`${API_URL}/api/auth/resetear-password?token=${token}`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

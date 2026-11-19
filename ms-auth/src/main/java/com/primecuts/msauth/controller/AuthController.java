@@ -4,6 +4,7 @@ import com.primecuts.msauth.entity.Usuario;
 import com.primecuts.msauth.repository.UsuarioRepository;
 import com.primecuts.msauth.util.JwtUtil;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.*;
@@ -31,6 +32,12 @@ public class AuthController {
     @Autowired
     private RabbitTemplate rabbitTemplate;
 
+    @Value("${app.api-url}")
+    private String apiUrl;
+
+    @Value("${app.frontend-url}")
+    private String frontendUrl;
+
    
     @PostMapping("/registrar")
     public ResponseEntity<?> registrarUsuario(@RequestBody Usuario nuevoUsuario) {
@@ -52,7 +59,7 @@ public class AuthController {
         usuarioRepository.save(nuevoUsuario);
         
        
-       String enlaceReact = "http://localhost:8080/api/auth/confirmar?token=" + tokenUnico;
+       String enlaceReact = apiUrl + "/api/auth/confirmar?token=" + tokenUnico;
        String mensajeRabbit = nuevoUsuario.getEmail() + "|VERIFICACION|" + enlaceReact;
        rabbitTemplate.convertAndSend("ventas.alertas.queue", mensajeRabbit);
         
@@ -69,7 +76,7 @@ public class AuthController {
                  user.setTokenVerificacion(null); 
                  usuarioRepository.save(user);
                 return ResponseEntity.status(org.springframework.http.HttpStatus.FOUND)
-                .location(java.net.URI.create("http://localhost:5173"))
+                .location(java.net.URI.create(frontendUrl))
                  .build();
              }
         }
@@ -117,7 +124,7 @@ public class AuthController {
             usuario.setTokenPassword(tokenRecuperacion);
             usuarioRepository.save(usuario);
 
-            String enlaceReact = "http://localhost:5173/resetear?token=" + tokenRecuperacion;
+            String enlaceReact = frontendUrl + "/resetear?token=" + tokenRecuperacion;
             String mensajeRabbit = usuario.getEmail() + "|RECUPERACION|" + enlaceReact;
             rabbitTemplate.convertAndSend("ventas.alertas.queue", mensajeRabbit);
 

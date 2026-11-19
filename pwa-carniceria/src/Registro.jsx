@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { API_URL } from './config';
 
 function Registro({ setVista }) {
   const [username, setUsername] = useState('');
@@ -20,7 +21,7 @@ function Registro({ setVista }) {
     setLoading(true);
 
     try {
-      const response = await fetch('http://localhost:8080/api/auth/registrar', {
+      const response = await fetch(`${API_URL}/api/auth/registrar`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

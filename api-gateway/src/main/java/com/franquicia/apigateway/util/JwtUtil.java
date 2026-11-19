@@ -2,6 +2,7 @@ package com.franquicia.apigateway.util;
 
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import java.security.Key;
 
@@ -9,8 +10,11 @@ import java.security.Key;
 public class JwtUtil {
     
     
-    private static final String SECRET = "***REMOVED***";
-    private static final Key SECRET_KEY = Keys.hmacShaKeyFor(SECRET.getBytes());
+    private final Key SECRET_KEY;
+
+    public JwtUtil(@Value("${jwt.secret}") String secret) {
+        this.SECRET_KEY = Keys.hmacShaKeyFor(secret.getBytes());
+    }
 
     public void validarToken(String token) {
         Jwts.parserBuilder()

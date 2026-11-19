@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { API_URL } from './config';
 
 function OlvidePassword({ setVista }) {
   const [email, setEmail] = useState('');
@@ -11,7 +12,7 @@ function OlvidePassword({ setVista }) {
     setLoading(true);
 
    try {
-   const response = await fetch(`http://localhost:8080/api/auth/olvide-password?email=${encodeURIComponent(email)}`, {
+   const response = await fetch(`${API_URL}/api/auth/olvide-password?email=${encodeURIComponent(email)}`, {
         method: 'GET', 
       });
 

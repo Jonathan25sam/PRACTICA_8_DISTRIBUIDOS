@@ -4,6 +4,7 @@ import Login from './Login';
 import Registro from './Registro'; 
 import OlvidePassword from './OlvidePassword';
 import ResetearPassword from './ResetearPassword';
+import { API_URL } from './config';
 
 function App() {
   const [token, setToken] = useState(localStorage.getItem('jwtToken') || '');
@@ -27,7 +28,7 @@ function App() {
 
  useEffect(() => {
     if (token) {
-      fetch('http://localhost:8080/api/ventas/ver-disponibilidad', {
+      fetch(`${API_URL}/api/ventas/ver-disponibilidad`, {
         headers: {
           'Authorization': `Bearer ${token}`
         }
@@ -128,7 +129,7 @@ function App() {
     setComprando(true);
 
     try {
-      const response = await fetch('http://localhost:8080/api/ventas/simular-compra', {
+      const response = await fetch(`${API_URL}/api/ventas/simular-compra`, {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${token}`,

@@ -3,6 +3,7 @@ package com.franquicia.ms.alertas.listener;
 import jakarta.mail.internet.MimeMessage;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Component;
@@ -12,6 +13,9 @@ public class AlertaListener {
 
     @Autowired
     private JavaMailSender mailSender;
+
+    @Value("${spring.mail.username}")
+    private String remitente;
 
     @RabbitListener(queues = "ventas.alertas.queue")
     public void recibirMensaje(String mensaje) {
@@ -48,7 +52,7 @@ public class AlertaListener {
         MimeMessage mimeMessage = mailSender.createMimeMessage();
         try {
             MimeMessageHelper helper = new MimeMessageHelper(mimeMessage, true, "UTF-8");
-            helper.setFrom("tu_correo@gmail.com");
+            helper.setFrom(remitente);
             helper.setTo(para);
             helper.setSubject(asunto);
 
@@ -81,7 +85,7 @@ public class AlertaListener {
         MimeMessage mimeMessage = mailSender.createMimeMessage();
         try {
             MimeMessageHelper helper = new MimeMessageHelper(mimeMessage, true, "UTF-8");
-            helper.setFrom("tu_correo@gmail.com");
+            helper.setFrom(remitente);
             helper.setTo(para);
             helper.setSubject("Activa tu cuenta en PrimeCuts");
 
@@ -105,7 +109,7 @@ public class AlertaListener {
         MimeMessage mimeMessage = mailSender.createMimeMessage();
         try {
             MimeMessageHelper helper = new MimeMessageHelper(mimeMessage, true, "UTF-8");
-            helper.setFrom("tu_correo@gmail.com");
+            helper.setFrom(remitente);
             helper.setTo(para);
             helper.setSubject("Recupera tu contraseña en PrimeCuts");
 
